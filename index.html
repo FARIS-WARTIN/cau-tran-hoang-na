@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Bay mapping cầu Trần Hoàng Na</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: survey console — 3D flight viewport on the left, flight-plan sheet on the right; field notes and export below */
+:root{
+  --bg:#EBF0EE; --surface:#FAFCFB; --ink:#12232A; --muted:#556A6D; --line:#C8D4D2; --accent:#A65812;
+  --view:#D8E3E0; --water:#8DB2AE; --land:#C7CAB5; --struct:#F6F7F4; --struct2:#8C9A9A;
+  --m1:#2B78C9; --m2:#C77F14; --m3:#C23C78; --m4:#2A9566; --m5:#7A58CF; --m6:#0E97A5;
+  --ok:#2A9566; --warn:#B7791F;
+  --f-display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D1618; --surface:#132024; --ink:#E0E9E7; --muted:#8B9FA0; --line:#25383B; --accent:#E39B55;
+  --view:#0A1315; --water:#1C3A3D; --land:#2A2E26; --struct:#DADFDC; --struct2:#5B6C6E;
+  --m1:#5BA2EE; --m2:#E6A23C; --m3:#E2649C; --m4:#4CC08A; --m5:#A287F0; --m6:#33C0CE;
+  --ok:#4CC08A; --warn:#E2B04C; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D1618; --surface:#132024; --ink:#E0E9E7; --muted:#8B9FA0; --line:#25383B; --accent:#E39B55;
+  --view:#0A1315; --water:#1C3A3D; --land:#2A2E26; --struct:#DADFDC; --struct2:#5B6C6E;
+  --m1:#5BA2EE; --m2:#E6A23C; --m3:#E2649C; --m4:#4CC08A; --m5:#A287F0; --m6:#33C0CE;
+  --ok:#4CC08A; --warn:#E2B04C; color-scheme:dark}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1440px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:22px 56px;display:grid;gap:28px}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em;text-wrap:balance;margin:0;line-height:1.05}
+h1{font-size:clamp(34px,5vw,56px)}
+h2{font-size:28px}
+h3{font-size:20px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{max-width:68ch;color:var(--muted);margin:8px 0 0}
+.hd{display:grid;gap:6px}
+.spec{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.spec b{color:var(--ink);font-weight:500}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.console{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:20px;align-items:start}
+.stage{display:grid;gap:10px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px 4px 9px;font-size:13px;cursor:pointer}
+.chip .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed="false"]{opacity:.45}
+.chip[aria-pressed="false"] .dot{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+.viewport{position:relative;height:clamp(380px,64vh,700px);background:var(--view);border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none}
+.viewport canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:10px;bottom:10px;right:10px;font-family:var(--f-mono);font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px solid var(--line);border-radius:4px;padding:5px 9px;pointer-events:none;width:max-content;max-width:calc(100% - 20px)}
+.tag{position:absolute;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap}
+.nogl{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:20px;text-align:center}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:6px 11px;font-size:13px;cursor:pointer;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.ctrl select{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:6px 8px;font-size:13px;max-width:100%}
+.spacer{flex:1}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:16px;min-width:0}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;padding:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+label.f{display:grid;gap:3px;font-size:12.5px;color:var(--muted)}
+label.f input,label.f select{border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:5px 7px;font-family:var(--f-mono);font-size:13px;color:var(--ink);width:100%;min-width:0}
+.full{grid-column:1/-1}
+.note{font-size:12px;color:var(--muted);margin:0}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+td.num,th.num{text-align:right}
+td .code{display:inline-block;font-family:var(--f-mono);font-weight:500;color:var(--c)}
+tr.sel td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+tbody tr{cursor:pointer}
+tfoot td{font-weight:600;border-bottom:0}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tot{border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.tot b{display:block;font-family:var(--f-display);font-size:26px;font-weight:600;line-height:1}
+.tot span{font-size:11.5px;color:var(--muted)}
+.warnline{font-size:12.5px;color:var(--warn);margin:0}
+
+.section{display:grid;gap:14px}
+.sectionhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+.sectionhead p{margin:0;color:var(--muted);max-width:70ch}
+.xsec{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto}
+.xsec svg{display:block;width:100%;min-width:620px;height:auto}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:4px;padding:14px;display:grid;gap:8px;align-content:start;min-width:0}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .code{font-family:var(--f-mono);font-size:12px;color:var(--c);font-weight:500}
+.mode{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}
+.mode.manual{border-color:var(--warn);color:var(--warn)}
+.card p{margin:0;font-size:14px}
+.card .kv{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.list{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px}
+.list li::marker{color:var(--accent);font-family:var(--f-mono)}
+.list b{font-weight:600}
+.exp{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:12px}
+.exp .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+textarea{width:100%;min-height:220px;font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);padding:10px;resize:vertical;box-sizing:border-box}
+.status{font-size:12.5px;color:var(--ok)}
+
+@media (max-width:1100px){.console{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.cards,.cols{grid-template-columns:minmax(0,1fr)}.exp .grid4{grid-template-columns:1fr 1fr}.viewport{height:400px}.totals{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header class="hd">
+    <div class="eyebrow">Kế hoạch bay chụp ảnh 3D · Photogrammetry → OBJ</div>
+    <h1>Cầu Trần Hoàng Na, Cần Thơ</h1>
+    <p class="lede">Sáu nhiệm vụ bay phủ đủ mặt cầu, vòm thép, thanh treo, mặt bên dầm, gầm cầu và trụ chính. Mỗi chấm trong mô hình là một vị trí chụp, vạch ngắn là hướng camera. Đổi thiết bị, độ cao hay độ chồng phủ ở bảng bên phải thì số ảnh, GSD, thời gian và đường bay tính lại ngay.</p>
+    <div class="spec" id="spec"></div>
+  </header>
+
+  <section class="console">
+    <div class="stage">
+      <div class="chips" id="chips" aria-label="Bật tắt nhiệm vụ"></div>
+      <div class="viewport" id="vp">
+        <div class="hud" id="hud">Đang dựng mô hình…</div>
+      </div>
+      <div class="ctrl">
+        <button class="btn primary" id="play" type="button">Tạm dừng</button>
+        <label for="simSel" class="note">Mô phỏng</label>
+        <select id="simSel"></select>
+        <span class="spacer"></span>
+        <div class="seg" id="views" role="group" aria-label="Góc nhìn">
+          <button type="button" data-v="3d" aria-pressed="true">3D</button>
+          <button type="button" data-v="top" aria-pressed="false">Từ trên</button>
+          <button type="button" data-v="side" aria-pressed="false">Mặt bên</button>
+          <button type="button" data-v="arch" aria-pressed="false">Cận vòm</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="sheet" id="params">
+      <fieldset>
+        <legend>Thiết bị</legend>
+        <label class="f full">Drone + camera
+          <select id="cam">
+            <option value="lito" selected>DJI Lito X1</option>
+            <option value="m3e">DJI Mavic 3 Enterprise (M3E)</option>
+            <option value="p4r">DJI Phantom 4 RTK</option>
+            <option value="p1">DJI M350 RTK + Zenmuse P1 35 mm</option>
+          </select>
+        </label>
+        <p class="note" id="camNote" hidden></p>
+      </fieldset>
+      <fieldset>
+        <legend>Thông số bay</legend>
+        <div class="grid2">
+          <label class="f">Chồng dọc (%)<input id="front" type="number" min="60" max="90" step="5" value="80"></label>
+          <label class="f">Chồng ngang (%)<input id="side" type="number" min="50" max="85" step="5" value="70"></label>
+          <label class="f">M1 độ cao nadir (m)<input id="hNadir" type="number" min="50" max="120" step="5" value="80"></label>
+          <label class="f">M2 độ cao xiên (m)<input id="hObl" type="number" min="30" max="120" step="5" value="60"></label>
+          <label class="f">M2 góc gimbal (°)<input id="pObl" type="number" min="-70" max="-20" step="5" value="-45"></label>
+          <label class="f">M3 khoảng cách vòm (m)<input id="oOff" type="number" min="15" max="80" step="5" value="30"></label>
+          <label class="f">M4 cách mép cầu (m)<input id="fOff" type="number" min="10" max="50" step="5" value="20"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Kích thước cầu (ước lượng, sửa theo hồ sơ)</legend>
+        <div class="grid2">
+          <label class="f">Tổng dài (m)<input id="bL" type="number" min="300" max="1200" step="10" value="650"></label>
+          <label class="f">Nhịp vòm (m)<input id="bS" type="number" min="60" max="250" step="5" value="130"></label>
+          <label class="f">Bề rộng (m)<input id="bW" type="number" min="10" max="40" step="0.5" value="23"></label>
+          <label class="f">Vòm cao trên mặt cầu (m)<input id="bH" type="number" min="10" max="60" step="1" value="32"></label>
+          <label class="f">Mặt cầu trên nước (m)<input id="bD" type="number" min="6" max="25" step="0.5" value="12"></label>
+        </div>
+      </fieldset>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>NV</th><th class="num">Cao (m)</th><th class="num">Gimbal</th><th class="num">Ảnh</th><th class="num">GSD cm</th><th class="num">Phút</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="totals" id="totals"></div>
+      <p class="warnline" id="warn" hidden></p>
+      <p class="note">Độ cao tính từ mặt nước sông. GSD là kích thước một điểm ảnh trên bề mặt cần chụp. Thời gian đã cộng 2 phút cất hạ cánh mỗi nhiệm vụ.</p>
+    </aside>
+  </section>
+
+  <section class="section">
+    <div class="sectionhead">
+      <h2>Mặt cắt ngang tại giữa nhịp vòm</h2>
+      <p>Vị trí camera của từng nhiệm vụ nhìn dọc trục cầu, vạch màu là hướng gimbal. Đối xứng hai bên, chỉ ghi mã ở phía phải.</p>
+    </div>
+    <div class="xsec" id="xsec"></div>
+  </section>
+
+  <section class="section">
+    <div class="sectionhead">
+      <h2>Thứ tự bay đề xuất</h2>
+      <p>Bay từ cao xuống thấp: nhiệm vụ tự động trước để có khung tổng thể, bay cận và gầm cầu sau cùng khi đã quen gió và luồng tàu.</p>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="cols">
+    <div class="section">
+      <h2>Tại hiện trường</h2>
+      <ul class="list">
+        <li><b>Giấy phép bay.</b> Xin phép theo quy định hiện hành về tàu bay không người lái (Bộ Quốc phòng, Quân khu 9). Sân bay Cần Thơ cách khu cầu khoảng 9–10 km, kiểm tra vùng hạn chế trước. Báo đơn vị quản lý cầu và cảnh sát đường thủy vì bay sát luồng tàu.</li>
+        <li><b>Điểm khống chế.</b> 8–10 GCP và 3–4 điểm kiểm tra, rải hai bờ, hai đầu cầu và lề bộ hành. Đo RTK/CORS, hệ VN-2000 kinh tuyến trục 105°00′ múi 3°. Bật RTK trên drone thì vẫn giữ tối thiểu 5 GCP để kiểm tra.</li>
+        <li><b>Ánh sáng.</b> Trời âm u hoặc 8–10 giờ sáng. Tránh trưa nắng gắt: bóng vòm cứng trên mặt cầu và phản chiếu mặt nước làm khớp ảnh kém.</li>
+        <li><b>Camera.</b> Màn trập ≥ 1/1000 s khi bay tự động, ISO ≤ 400. Máy màn trập điện tử như Lito X1 thì bay chậm lại hoặc dừng hẳn khi chụp. Khoá nét vô cực cho M1–M2, lấy nét tự động cho bay cận M3–M6.</li>
+        <li><b>Gió.</b> Gió trên sông thường mạnh hơn trên bờ. Ngừng bay cận vòm và gầm cầu khi gió quá 8 m/s, ngừng toàn bộ khi quá 10 m/s.</li>
+        <li><b>Gầm cầu.</b> GPS yếu và la bàn nhiễu do kết cấu thép. Bay tay, tốc độ ≤ 1,5 m/s, bật cảm biến tránh vật cản. Tốt nhất có người quan sát trên xuồng để canh tàu.</li>
+      </ul>
+    </div>
+    <div class="section">
+      <h2>Xử lý ảnh ra model OBJ</h2>
+      <ol class="list">
+        <li><b>Gộp và lọc.</b> Đưa ảnh cả sáu nhiệm vụ vào một project (Agisoft Metashape, RealityCapture, Pix4Dmatic hoặc DJI Terra). Bỏ ảnh mờ, ảnh chỉ thấy nước.</li>
+        <li><b>Căn ảnh.</b> Align photos mức High, nhập GCP, đánh dấu mỗi điểm trên ít nhất 3 ảnh rồi Optimize cameras. Sai số mục tiêu dưới 3 cm.</li>
+        <li><b>Mặt nạ.</b> Mask mặt nước, xe và người trên cầu. Mặt nước không có điểm khớp ổn định và sẽ thành lưới rác.</li>
+        <li><b>Dựng lưới.</b> Build mesh từ depth maps mức High, cắt bỏ phần sông và nhà dân ngoài phạm vi. Lưới nguyên cầu khoảng 3–8 triệu mặt.</li>
+        <li><b>Texture và xuất.</b> Build texture 8192 px × 4–8 tấm. Export Wavefront OBJ (.obj + .mtl + ảnh), toạ độ local có offset, giảm còn khoảng 500 nghìn mặt nếu cần mở nhẹ.</li>
+        <li><b>Vẽ lại model sạch.</b> Đưa OBJ vào Blender, SketchUp hoặc 3ds Max làm nền, dựng lại dầm, vòm, thanh treo, trụ bằng khối chuẩn theo đúng kích thước đo được, rồi xuất OBJ mới.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="exp" id="export">
+    <div class="sectionhead">
+      <h2>Xuất đường bay</h2>
+      <p>Đặt vị trí giữa cầu và hướng trục cầu theo Google Earth trước khi dùng. Toạ độ mặc định chỉ là ước lượng.</p>
+    </div>
+    <div class="grid4">
+      <label class="f">Vĩ độ giữa cầu<input id="lat0" type="number" step="0.00001" value="10.01570"></label>
+      <label class="f">Kinh độ giữa cầu<input id="lon0" type="number" step="0.00001" value="105.76860"></label>
+      <label class="f">Hướng trục, bờ Ninh Kiều → Cái Răng (°)<input id="brg" type="number" step="1" min="0" max="359" value="150"></label>
+      <label class="f">Điểm cất cánh cao hơn mặt nước (m)<input id="toH" type="number" step="0.5" value="2"></label>
+      <label class="f">Định dạng
+        <select id="fmt">
+          <option value="kml">KML: tất cả đường bay (Google Earth, DJI Pilot 2)</option>
+          <option value="litchi">CSV Litchi: một nhiệm vụ</option>
+          <option value="cams">CSV vị trí chụp: tất cả</option>
+        </select>
+      </label>
+      <label class="f">Nhiệm vụ (cho Litchi)<select id="expMis"></select></label>
+    </div>
+    <textarea id="out" readonly aria-label="Dữ liệu xuất" spellcheck="false"></textarea>
+    <div class="ctrl"><button class="btn primary" id="copy" type="button">Sao chép</button><span class="status" id="copyStatus" role="status"></span><span class="note" id="expNote"></span></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const D2R=Math.PI/180,R2D=180/Math.PI;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(n,d=0)=>Number(n).toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=v=>(v<0?'−':'')+Math.abs(v);
+
+const CAMS={
+  lito:{sw:9.7,sh:7.3,f:6.72,iw:8064,ih:6048,batt:20,up:40,vmax:12,vshot:5,dt:2,
+    note:'Lito X1: cảm biến 1/1.3″ 48 MP, không có màn trập cơ nên tốc độ khi chụp giới hạn 5 m/s để ảnh không méo. Nếu app DJI Fly không chạy được tuyến waypoint cho máy này, anh bay tay theo đường mô phỏng và bật chụp hẹn giờ 2 s. Máy chỉ 249 g: ngừng bay cận vòm khi gió trên 6 m/s, và chỉ bay gầm cầu (M5) khi đã quen máy vì dưới gầm mất GPS rất dễ trôi.'},
+  m3e:{sw:17.3,sh:13.0,f:12.29,iw:5280,ih:3956,batt:25,up:35,vmax:15,vshot:12,dt:0.7,note:''},
+  p4r:{sw:13.2,sh:8.8,f:8.8,iw:5472,ih:3648,batt:18,up:30,vmax:14,vshot:12,dt:1,note:''},
+  p1:{sw:35.9,sh:24.0,f:35,iw:8192,ih:5460,batt:28,up:40,vmax:15,vshot:12,dt:0.7,note:''}
+};
+const META=[
+  {id:'nadir',code:'M1',name:'Lưới chụp thẳng',c:'--m1',auto:true,
+   what:'Lưới song song trục cầu, gimbal thẳng đứng. Cho mặt cầu, đỉnh vòm, hai bờ và làm khung định vị cho cả model.',
+   how:'Chạy tuyến tự động nếu app hỗ trợ (DJI Pilot 2 → Mapping, nhập KML). Không có thì bay tay theo các đường song song, chụp hẹn giờ.'},
+  {id:'oblique',code:'M2',name:'Hành lang chụp xiên',c:'--m2',auto:true,
+   what:'Hai tuyến hai bên nhìn vào cầu và hai lượt dọc trục nhìn tới, nhìn lui. Phủ mặt bên vòm, lan can, dốc dẫn.',
+   how:'Waypoint hoặc bay tay giữ đều tốc độ. Lượt dọc trục bay cao hơn đỉnh vòm tối thiểu 12 m.'},
+  {id:'orbit',code:'M3',name:'Bay vòng quanh vòm',c:'--m3',auto:true,
+   what:'Ba vòng elip ở ba độ cao, camera luôn nhắm vào trục vòm. Lấy chi tiết gân vòm, thanh treo, giằng đỉnh.',
+   how:'Waypoint có điểm nhắm (POI). Kiểm tra cáp treo của cẩu thi công còn sót trước khi bay.'},
+  {id:'facade',code:'M4',name:'Mặt bên dầm và lan can',c:'--m4',auto:true,
+   what:'Bay song song hai bên cầu, hai tầng: ngang dầm nhìn thẳng và trên lan can nhìn xiên xuống.',
+   how:'Tự động trên mặt sông. Đoạn trên bờ có nhà dân, cây và dây điện: chuyển sang bay tay.'},
+  {id:'under',code:'M5',name:'Gầm cầu nhịp chính',c:'--m5',auto:false,
+   what:'Hai tuyến dưới bụng dầm giữa hai trụ chính, gimbal ngửa lên. Lấy đáy dầm, gối cầu, hệ dầm ngang.',
+   how:'Bay tay, chế độ không phụ thuộc GPS, ≤ 1,5 m/s. Né luồng tàu, có người canh trên xuồng.'},
+  {id:'pier',code:'M6',name:'Vòng trụ chính',c:'--m6',auto:false,
+   what:'Hai vòng thấp quanh mỗi trụ chính sát mép luồng. Lấy thân trụ, xà mũ, bệ trụ ở mực nước.',
+   how:'Bay tay hoặc Point of Interest. Chụp lúc nước ròng để thấy bệ trụ nhiều nhất.'}
+];
+let P,B,M={},vis={},sel='orbit';
+META.forEach(m=>vis[m.id]=true);
+
+function num(id){const el=document.getElementById(id);const v=parseFloat(el.value);return isFinite(v)?v:parseFloat(el.defaultValue);}
+function readParams(){
+  P={cam:CAMS[$('#cam').value],front:clamp(num('front'),50,92),side:clamp(num('side'),40,90),
+     hNadir:clamp(num('hNadir'),30,120),hObl:clamp(num('hObl'),20,120),pObl:clamp(num('pObl'),-80,-15),
+     oOff:clamp(num('oOff'),10,100),fOff:clamp(num('fOff'),6,80)};
+  const L=clamp(num('bL'),200,1500),S=clamp(num('bS'),40,300);
+  B={half:L/2,S:Math.min(S,L-60),W:clamp(num('bW'),8,45),H:clamp(num('bH'),8,80),deck:clamp(num('bD'),5,30),deckEnd:4};
+  B.river=Math.min(160,B.half-30);B.flat=Math.min(B.S/2+30,B.half-10);
+  B.piers=[-B.S/2,B.S/2];for(let x=B.S/2+32;x<B.half-8;x+=32)B.piers.push(x,-x);
+}
+function deckZ(x){const a=Math.abs(x);if(a<=B.flat)return B.deck;return Math.max(B.deckEnd,B.deck-(B.deck-B.deckEnd)*(a-B.flat)/Math.max(1,B.half-B.flat));}
+const ground=x=>Math.abs(x)>B.river?2:0;
+const fp=(c,d)=>({w:c.sw*d/c.f,h:c.sh*d/c.f,gsd:c.sw*d/c.f/c.iw*100});
+function aim(x,y,z,tx,ty,tz){const dx=tx-x,dy=ty-y,dz=tz-z;return{a:Math.atan2(dy,dx)*R2D,p:Math.atan2(dz,Math.hypot(dx,dy))*R2D};}
+
+function genNadir(){
+  const c=P.cam,h=P.hNadir,f=fp(c,h-B.deck);const ls=f.w*(1-P.side/100),ps=f.h*(1-P.front/100);
+  const ymax=B.W/2+40,n=Math.max(2,Math.ceil(2*ymax/ls)+1),x0=-(B.half+25),x1=B.half+25,m=Math.ceil((x1-x0)/ps);
+  const shots=[];
+  for(let i=0;i<n;i++){const y=-(n-1)*ls/2+i*ls,fw=i%2===0;for(let j=0;j<=m;j++)shots.push({x:fw?x0+j*ps:x1-j*ps,y,z:h,a:fw?0:180,p:-90});}
+  return{shots,speed:Math.min(c.vmax,12,ps/2),turns:n,gsd:[fp(c,h-B.deck-B.H).gsd,fp(c,h).gsd],ys:shots.filter((s,i)=>i%(m+1)===0).map(s=>s.y)};
+}
+function genOblique(){
+  const c=P.cam,pr=Math.abs(P.pObl)*D2R,h=P.hObl,dz=Math.max(5,h-B.deck),dy=dz/Math.tan(pr),d=Math.hypot(dy,dz),f=fp(c,d);
+  const zc=Math.max(h,B.deck+B.H+12),ps=f.w*(1-P.front/100),pf=fp(c,Math.hypot(zc-B.deck,(zc-B.deck)/Math.tan(pr))).h*(1-P.front/100);
+  const x0=-(B.half+20),x1=B.half+20,shots=[];
+  const line=(y,z,fw,a,step)=>{const m=Math.ceil((x1-x0)/step);for(let j=0;j<=m;j++)shots.push({x:fw?x0+j*step:x1-j*step,y,z,a,p:P.pObl});};
+  line(dy,h,true,-90,ps);line(0,zc,false,180,pf);line(-dy,h,true,90,ps);line(0,zc,false,0,pf);
+  return{shots,speed:Math.min(8,ps/2),turns:4,gsd:[fp(c,d*0.85).gsd,fp(c,d*1.15).gsd],dy,zc};
+}
+function genOrbit(){
+  const c=P.cam,a=B.S/2+P.oOff,b=B.W/2+P.oOff,tz=B.deck+B.H*0.45,lim=B.S/2*0.7;
+  const rings=[B.deck+8,B.deck+B.H*0.7,B.deck+B.H+15],shots=[];let dmin=1e9,dmax=0;
+  rings.forEach((z,ri)=>{let acc=Infinity,prev=null;const N=1440;
+    for(let k=0;k<N;k++){const t=(ri%2?-1:1)*2*Math.PI*k/N,x=a*Math.cos(t),y=b*Math.sin(t);
+      if(prev)acc+=Math.hypot(x-prev.x,y-prev.y);prev={x,y};
+      const tx=clamp(x,-lim,lim),d=Math.hypot(x-tx,y,z-tz),step=fp(c,d).w*(1-P.front/100);
+      if(acc>=step){shots.push({x,y,z,...aim(x,y,z,tx,0,tz)});acc=0;dmin=Math.min(dmin,d);dmax=Math.max(dmax,d);}}});
+  return{shots,speed:4,turns:3,gsd:[fp(c,dmin).gsd,fp(c,dmax).gsd],rings,a,b,tz};
+}
+function genFacade(){
+  const c=P.cam,off=B.W/2+P.fOff,shots=[],tiers=[[-2,0],[6,-25]];
+  const x0=-B.half,x1=B.half;
+  [1,-1].forEach(s=>tiers.forEach(([dz,pt],k)=>{const d=P.fOff/Math.cos(pt*D2R),step=fp(c,d).w*(1-P.front/100),m=Math.ceil((x1-x0)/step),fw=k===0;
+    for(let j=0;j<=m;j++){const x=fw?x0+j*step:x1-j*step;shots.push({x,y:s*off,z:Math.max(deckZ(x)+dz,ground(x)+5),a:s>0?-90:90,p:pt});}}));
+  return{shots,speed:3,turns:4,gsd:[fp(c,P.fOff).gsd,fp(c,P.fOff/Math.cos(25*D2R)).gsd],off,tiers};
+}
+function genUnder(){
+  const c=P.cam,xa=B.S/2-8,z=Math.max(3,B.deck-6),pu=Math.min(25,c.up),shots=[],d=Math.hypot(6+B.W/2,B.deck-1.8-z),step=fp(c,d).w*(1-P.front/100),m=Math.ceil(2*xa/step);
+  [6,-6].forEach((y,k)=>{for(let j=0;j<=m;j++)shots.push({x:k?xa-j*step:-xa+j*step,y,z,a:y>0?-90:90,p:pu});});
+  return{shots,speed:1.5,turns:2,gsd:[fp(c,B.deck-1.8-z).gsd,fp(c,d).gsd],z,pu};
+}
+function genPier(){
+  const c=P.cam,shots=[];let dmax=0;const a=10,b=B.W/2+8,zs=[4,8];
+  [-B.S/2,B.S/2].forEach(px=>zs.forEach((z,ri)=>{let acc=Infinity,prev=null;const N=720;
+    for(let k=0;k<N;k++){const t=(ri%2?-1:1)*2*Math.PI*k/N,x=px+a*Math.cos(t),y=b*Math.sin(t);
+      if(prev)acc+=Math.hypot(x-prev.x,y-prev.y);prev={x,y};
+      const ty=clamp(y,-(B.W/2-4),B.W/2-4),d=Math.hypot(x-px,y-ty),step=fp(c,Math.max(d,6)).w*(1-P.front/100);
+      if(acc>=step){shots.push({x,y,z,...aim(x,y,z,px,ty,z-2)});acc=0;dmax=Math.max(dmax,d);}}}));
+  return{shots,speed:1.5,turns:4,gsd:[fp(c,6).gsd,fp(c,dmax).gsd],zs,b};
+}
+const GEN={nadir:genNadir,oblique:genOblique,orbit:genOrbit,facade:genFacade,under:genUnder,pier:genPier};
+
+function computeAll(){
+  readParams();let clipped=false;
+  META.forEach(meta=>{const m=GEN[meta.id]();
+    m.shots.forEach(s=>{const p=clamp(s.p,-90,P.cam.up);if(p!==s.p)clipped=true;s.p=p;});
+    let len=0;for(let i=1;i<m.shots.length;i++){const a=m.shots[i-1],b=m.shots[i];len+=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);}
+    const gap=len/Math.max(1,m.shots.length-1);m.speed=Math.min(m.speed,P.cam.vshot,gap/P.cam.dt);
+    m.len=len;m.time=len/m.speed+120+m.turns*8;
+    const zs=m.shots.map(s=>s.z),ps=m.shots.map(s=>s.p);
+    m.z=[Math.min(...zs),Math.max(...zs)];m.p=[Math.min(...ps),Math.max(...ps)];
+    M[meta.id]=m;});
+  const w=[];
+  if(P.hNadir<B.deck+B.H+20)w.push(`M1 chỉ cao hơn đỉnh vòm ${fmt(P.hNadir-B.deck-B.H)} m, nên giữ tối thiểu 20 m.`);
+  if(P.hObl<B.deck+B.H+12)w.push(`Lượt dọc trục M2 được nâng lên ${fmt(M.oblique.zc)} m để vượt đỉnh vòm.`);
+  if(clipped)w.push('Một số góc ngửa vượt giới hạn gimbal của thiết bị đã bị giới hạn lại.');
+  $('#warn').hidden=!w.length;$('#warn').textContent=w.join(' ');
+}
+
+/* ---------- table, spec, cards ---------- */
+const range=(a,b,d=0)=>Math.abs(a-b)<0.05*Math.max(1,Math.abs(a))?fmt(a,d):`${fmt(a,d)}–${fmt(b,d)}`;
+const prange=(a,b)=>Math.round(a)===Math.round(b)?`${sgn(Math.round(a))}°`:`${sgn(Math.round(a))}…${sgn(Math.round(b))}°`;
+function renderTable(){
+  let n=0,t=0;
+  $('#tbody').innerHTML=META.map(meta=>{const m=M[meta.id];n+=m.shots.length;t+=m.time;
+    return `<tr data-id="${meta.id}" class="${meta.id===sel?'sel':''}" style="--c:var(${meta.c})"><td><span class="code">${meta.code}</span></td><td class="num">${range(m.z[0],m.z[1])}</td><td class="num">${prange(m.p[0],m.p[1])}</td><td class="num">${fmt(m.shots.length)}</td><td class="num">${range(m.gsd[0],m.gsd[1],1)}</td><td class="num">${fmt(m.time/60)}</td></tr>`;}).join('');
+  const batt=Math.ceil(t/60/P.cam.batt)+1;
+  $('#camNote').hidden=!P.cam.note;$('#camNote').textContent=P.cam.note;
+  $('#totals').innerHTML=`<div class="tot"><b>${fmt(n)}</b><span>ảnh tổng</span></div><div class="tot"><b>${fmt(t/60)}</b><span>phút bay</span></div><div class="tot"><b>${batt}</b><span>pin (gồm 1 dự phòng)</span></div>`;
+  $('#tbody').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>select(tr.dataset.id));
+  $('#spec').innerHTML=`<span>Dài <b>~${fmt(B.half*2)} m</b></span><span>Nhịp vòm <b>~${fmt(B.S)} m</b></span><span>Rộng <b>~${fmt(B.W,1)} m</b></span><span>Đỉnh vòm <b>~${fmt(B.deck+B.H)} m</b> trên mặt nước</span><span>Số liệu ước lượng từ ảnh, sửa theo hồ sơ thiết kế</span>`;
+}
+function renderCards(){
+  $('#cards').innerHTML=META.map(meta=>{const m=M[meta.id];
+    return `<article class="card" style="--c:var(${meta.c})"><div class="top"><span class="code">${meta.code}</span><span class="mode ${meta.auto?'':'manual'}">${meta.auto?'Tự động':'Bay tay'}</span></div><h3>${meta.name}</h3><p>${meta.what}</p><p class="kv">${range(m.z[0],m.z[1])} m · gimbal ${prange(m.p[0],m.p[1])} · ${fmt(m.speed,1)} m/s · ${fmt(m.shots.length)} ảnh</p><p class="note">${meta.how}</p></article>`;}).join('');
+}
+function renderChips(){
+  $('#chips').innerHTML=META.map(meta=>`<button type="button" class="chip" data-id="${meta.id}" aria-pressed="${vis[meta.id]}" style="--c:var(${meta.c})"><span class="dot"></span>${meta.code} ${meta.name}</button>`).join('');
+  $('#chips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const id=b.dataset.id;vis[id]=!vis[id];b.setAttribute('aria-pressed',vis[id]);if(missionG[id])missionG[id].visible=vis[id];if(raysObj&&id===sel)raysObj.visible=vis[id];});
+  const opts=META.map(m=>`<option value="${m.id}">${m.code} ${m.name}</option>`).join('');
+  $('#simSel').innerHTML=opts;$('#simSel').value=sel;$('#expMis').innerHTML=opts;$('#expMis').value=sel;
+}
+
+/* ---------- cross section SVG ---------- */
+function drawSection(){
+  const css=getComputedStyle(document.documentElement),col=k=>css.getPropertyValue(k).trim();
+  const W=760,H=390,sx=y=>380+y*3.3,sz=z=>350-z*3.3;
+  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mặt cắt ngang vị trí camera">`;
+  for(let z=0;z<=100;z+=20){s+=`<line x1="40" x2="${W-10}" y1="${sz(z)}" y2="${sz(z)}" stroke="var(--line)" stroke-width="1"/><text x="34" y="${sz(z)+4}" text-anchor="end" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)">${z} m</text>`;}
+  s+=`<rect x="40" y="${sz(0)}" width="${W-50}" height="${H-sz(0)}" fill="var(--water)" opacity=".55"/>`;
+  s+=`<text x="${W-14}" y="${sz(0)+18}" text-anchor="end" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)">mặt nước sông Cần Thơ</text>`;
+  [-1,1].forEach(k=>{s+=`<rect x="${sx(k*(B.W/2-4))-6.6}" y="${sz(B.deck-1.8)}" width="13.2" height="${sz(0)-sz(B.deck-1.8)}" fill="var(--struct2)" opacity=".45"/>`;
+    s+=`<line x1="${sx(k*B.W/2)}" y1="${sz(B.deck)}" x2="${sx(k*1.5)}" y2="${sz(B.deck+B.H)}" stroke="var(--struct2)" stroke-width="5" stroke-linecap="round"/>`;});
+  s+=`<rect x="${sx(-B.W/2)}" y="${sz(B.deck)}" width="${B.W*3.3}" height="${1.8*3.3}" fill="var(--ink)" opacity=".8"/>`;
+  s+=`<text x="${sx(0)}" y="${sz(B.deck+B.H)-10}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)">đỉnh vòm ${fmt(B.deck+B.H)} m</text>`;
+  const cams=[];
+  const add=(id,y,z,p,dirSign,label)=>cams.push({id,y,z,p,h:dirSign,label});
+  M.nadir.ys.filter(y=>Math.abs(y)<100).forEach(y=>add('nadir',y,P.hNadir,-90,0,y===Math.max(...M.nadir.ys.filter(v=>Math.abs(v)<100))));
+  [1,-1].forEach(k=>add('oblique',k*M.oblique.dy,P.hObl,P.pObl,-k,k>0));
+  if(Math.abs(M.oblique.dy)<100)add('oblique',0,M.oblique.zc,P.pObl,0,false);
+  [1,-1].forEach(k=>M.orbit.rings.forEach((z,i)=>{const r=aim(0,k*M.orbit.b,z,0,0,M.orbit.tz);add('orbit',k*M.orbit.b,z,r.p,-k,k>0&&i===2);}));
+  [1,-1].forEach(k=>M.facade.tiers.forEach(([dz,pt],i)=>add('facade',k*M.facade.off,B.deck+dz,pt,-k,k>0&&i===1)));
+  [1,-1].forEach(k=>add('under',k*6,M.under.z,M.under.pu,-k,k>0));
+  [1,-1].forEach(k=>M.pier.zs.forEach((z,i)=>{const r=aim(0,k*M.pier.b,z,0,k*(B.W/2-4),z-2);add('pier',k*M.pier.b,z,r.p,-k,k>0&&i===0);}));
+  cams.forEach(c=>{if(Math.abs(c.y)>105||c.z>100)return;const meta=META.find(m=>m.id===c.id),L=c.id==='nadir'?40:30;
+    const x=sx(c.y),y=sz(c.z),pr=c.p*D2R,dx=c.h*Math.cos(pr)*L,dy=-Math.sin(pr)*L;
+    s+=`<line x1="${x}" y1="${y}" x2="${x+dx}" y2="${y+dy}" stroke="var(${meta.c})" stroke-width="2" ${c.h===0&&c.id!=='nadir'?'stroke-dasharray="3 3"':''}/>`;
+    s+=`<rect x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="2" fill="var(${meta.c})"/>`;
+    if(c.label)s+=`<text x="${x+9}" y="${y-7}" font-family="IBM Plex Mono,monospace" font-size="11.5" font-weight="500" fill="var(${meta.c})">${meta.code} ${sgn(Math.round(c.p))}°</text>`;});
+  s+=`</svg>`;$('#xsec').innerHTML=s;
+}
+
+/* ---------- three.js scene ---------- */
+let renderer,scene,cam3,controls,bridgeG,missionG={},raysObj,drone,MAT,tags=[],gl=false;
+const V=(x,y,z)=>new THREE.Vector3(x,z,-y);
+const dirV=(a,p)=>{const ar=a*D2R,pr=p*D2R;return new THREE.Vector3(Math.cos(pr)*Math.cos(ar),Math.sin(pr),-Math.cos(pr)*Math.sin(ar));};
+function tok(k){return getComputedStyle(document.documentElement).getPropertyValue(k).trim()||'#888';}
+function disposeTree(o){o.traverse(n=>{if(n.geometry)n.geometry.dispose();});}
+function initThree(){
+  const vp=$('#vp');
+  try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){vp.insertAdjacentHTML('beforeend','<div class="nogl">Trình duyệt không bật được WebGL. Bảng thông số, mặt cắt và dữ liệu xuất vẫn dùng được.</div>');return;}
+  gl=true;renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));vp.prepend(renderer.domElement);
+  scene=new THREE.Scene();cam3=new THREE.PerspectiveCamera(40,1,1,6000);
+  controls=new THREE.OrbitControls(cam3,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.49;controls.minDistance=20;controls.maxDistance=2500;
+  scene.add(new THREE.HemisphereLight(0xffffff,0x556666,0.9));const dl=new THREE.DirectionalLight(0xffffff,0.55);dl.position.set(250,400,180);scene.add(dl);
+  MAT={water:new THREE.MeshLambertMaterial(),land:new THREE.MeshLambertMaterial(),deck:new THREE.MeshLambertMaterial(),arch:new THREE.MeshLambertMaterial(),pier:new THREE.MeshLambertMaterial(),
+    hanger:new THREE.LineBasicMaterial(),drone:new THREE.MeshBasicMaterial(),line:{},pt:{},ray:{}};
+  META.forEach(m=>{MAT.line[m.id]=new THREE.LineBasicMaterial({transparent:true,opacity:.55});MAT.pt[m.id]=new THREE.PointsMaterial({size:4,sizeAttenuation:false});MAT.ray[m.id]=new THREE.LineBasicMaterial({transparent:true,opacity:.7});});
+  drone=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(2.4,16,12),MAT.drone);
+  const cone=new THREE.ConeGeometry(4,9,4,1,true);cone.rotateZ(Math.PI/2);cone.translate(4.5,0,0);
+  const fr=new THREE.Mesh(cone,new THREE.MeshBasicMaterial({transparent:true,opacity:.35,side:THREE.DoubleSide}));drone.add(body,fr);drone.userData.fr=fr;scene.add(drone);
+  ['Bờ Ninh Kiều','Bờ Cái Răng','Sông Cần Thơ'].forEach(t=>{const d=document.createElement('div');d.className='tag';d.textContent=t;vp.appendChild(d);tags.push(d);});
+  new ResizeObserver(resize).observe(vp);resize();
+}
+function resize(){if(!gl)return;const vp=$('#vp'),w=vp.clientWidth,h=vp.clientHeight;renderer.setSize(w,h,false);cam3.aspect=w/h;cam3.updateProjectionMatrix();}
+function applyColors(){
+  if(!gl)return;const C=k=>new THREE.Color(tok(k));
+  scene.background=C('--view');MAT.water.color=C('--water');MAT.land.color=C('--land');MAT.deck.color=C('--struct2');MAT.arch.color=C('--struct');MAT.pier.color=C('--struct2');MAT.hanger.color=C('--struct2');MAT.drone.color=C('--accent');drone.userData.fr.material.color=C('--accent');
+  META.forEach(m=>{const c=C(m.c);MAT.line[m.id].color=c;MAT.pt[m.id].color=c;MAT.ray[m.id].color=c;});
+}
+function buildBridge(){
+  if(!gl)return;if(bridgeG){scene.remove(bridgeG);disposeTree(bridgeG);}
+  bridgeG=new THREE.Group();
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(B.river*2,2600),MAT.water);water.rotation.x=-Math.PI/2;bridgeG.add(water);
+  [-1,1].forEach(s=>{const m=new THREE.Mesh(new THREE.BoxGeometry(1000,2,2600),MAT.land);m.position.set(s*(B.river+500),1,0);bridgeG.add(m);});
+  for(let x=-B.half;x<B.half;x+=10){const x2=Math.min(B.half,x+10),z1=deckZ(x),z2=deckZ(x2);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x2-x,z2-z1)+0.2,1.8,B.W),MAT.deck);m.position.copy(V((x+x2)/2,0,(z1+z2)/2-0.9));m.rotation.z=Math.atan2(z2-z1,x2-x);bridgeG.add(m);}
+  const rib=(x,s)=>{const t=1-(x/(B.S/2))**2;return{y:s*(B.W/2-(B.W/2-1.5)*t),z:B.deck+B.H*t};};
+  const seg=[];
+  [-1,1].forEach(s=>{const pts=[];for(let i=0;i<=48;i++){const x=-B.S/2+B.S*i/48,r=rib(x,s);pts.push(V(x,r.y,r.z));}
+    bridgeG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),96,1.1,8,false),MAT.arch));
+    for(let x=-B.S/2+6;x<=B.S/2-6;x+=6){const r=rib(x,s);seg.push(V(x,r.y,r.z),V(x,s*B.W/2,B.deck));}});
+  for(let x=-B.S*0.3;x<=B.S*0.3;x+=8){const a=rib(x,1),b=rib(x,-1);seg.push(V(x,a.y,a.z),V(x,b.y,b.z));}
+  bridgeG.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg),MAT.hanger));
+  B.piers.forEach(px=>{const main=Math.abs(Math.abs(px)-B.S/2)<1,top=deckZ(px)-1.8,gz=ground(px),h=top-gz;if(h<1)return;const cw=main?4:2.2;
+    [-1,1].forEach(s=>{const m=new THREE.Mesh(new THREE.BoxGeometry(cw,h,cw),MAT.pier);m.position.copy(V(px,s*(B.W/2-4),gz+h/2));bridgeG.add(m);});
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(cw+1,1.4,B.W-2),MAT.pier);cap.position.copy(V(px,0,top-0.7));bridgeG.add(cap);});
+  scene.add(bridgeG);
+}
+function buildMissions(){
+  if(!gl)return;
+  META.forEach(meta=>{const old=missionG[meta.id];if(old){scene.remove(old);disposeTree(old);}
+    const g=new THREE.Group(),geo=new THREE.BufferGeometry().setFromPoints(M[meta.id].shots.map(s=>V(s.x,s.y,s.z)));
+    g.add(new THREE.Line(geo,MAT.line[meta.id]),new THREE.Points(geo,MAT.pt[meta.id]));g.visible=vis[meta.id];scene.add(g);missionG[meta.id]=g;});
+  buildRays();
+}
+function buildRays(){
+  if(!gl)return;if(raysObj){scene.remove(raysObj);raysObj.geometry.dispose();}
+  const L=sel==='nadir'?16:sel==='oblique'?14:9,arr=[];
+  M[sel].shots.forEach(s=>{const o=V(s.x,s.y,s.z);arr.push(o,o.clone().add(dirV(s.a,s.p).multiplyScalar(L)));});
+  raysObj=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(arr),MAT.ray[sel]);raysObj.visible=vis[sel];scene.add(raysObj);
+}
+function setView(v){
+  if(!gl)return;document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  const T={'3d':[[B.half*1.05,B.half*0.75,B.half*1.05],[0,15,0]],top:[[0,B.half*2.1,1],[0,0,0]],side:[[0,25,B.half*1.45],[0,20,0]],arch:[[B.S*0.9,B.deck+B.H*1.1,B.S*0.85],[0,B.deck+B.H*0.4,0]]}[v];
+  cam3.position.set(...T[0]);controls.target.set(...T[1]);controls.update();
+}
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,prog=0,last=performance.now(),hudT=0;
+function compass(a){return((num('brg')-a)%360+360)%360;}
+function loop(now){
+  requestAnimationFrame(loop);const dt=Math.min(0.1,(now-last)/1000);last=now;
+  const m=M[sel];
+  if(m&&m.shots.length>1){
+    if(playing){const dur=clamp(m.shots.length/12,14,50);prog=(prog+dt/dur)%1;}
+    const f=prog*(m.shots.length-1),i=Math.floor(f),t=f-i,s0=m.shots[i],s1=m.shots[Math.min(i+1,m.shots.length-1)];
+    if(gl){drone.position.copy(V(s0.x+(s1.x-s0.x)*t,s0.y+(s1.y-s0.y)*t,s0.z+(s1.z-s0.z)*t));drone.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),dirV(s0.a,s0.p));drone.visible=vis[sel];}
+    if(now-hudT>120){hudT=now;const meta=META.find(x=>x.id===sel);$('#hud').textContent=`${meta.code} ${meta.name} · ảnh ${fmt(i+1)}/${fmt(m.shots.length)} · cao ${fmt(s0.z,1)} m · gimbal ${sgn(Math.round(s0.p))}° · hướng ${fmt(Math.round(compass(s0.a)))}°`;}
+  }
+  if(!gl)return;controls.update();
+  const vp=$('#vp'),w=vp.clientWidth,h=vp.clientHeight;
+  [V(-B.river-90,0,3),V(B.river+90,0,3),V(0,B.W/2+130,1)].forEach((p,k)=>{const q=p.project(cam3),el=tags[k];el.hidden=q.z>1||Math.abs(q.x)>1||Math.abs(q.y)>1;el.style.left=((q.x+1)/2*w)+'px';el.style.top=((1-q.y)/2*h)+'px';});
+  renderer.render(scene,cam3);
+}
+function select(id){sel=id;$('#simSel').value=id;$('#expMis').value=id;prog=0;buildRays();renderTable();renderExport();}
+
+/* ---------- export ---------- */
+function geo(x,y){const la=num('lat0'),lo=num('lon0'),b=num('brg')*D2R;const e=x*Math.sin(b)+y*Math.sin(b-Math.PI/2),n=x*Math.cos(b)+y*Math.cos(b-Math.PI/2);return[la+n/111320,lo+e/(111320*Math.cos(la*D2R))];}
+const kmlColor=hex=>{const h=hex.replace('#','');return'ff'+h.slice(4,6)+h.slice(2,4)+h.slice(0,2);};
+function renderExport(){
+  const f=$('#fmt').value,toH=num('toH');let out='',note='';
+  if(f==='kml'){
+    const nd=M.nadir,ys=nd.ys,x0=-(B.half+25),x1=B.half+25,y0=Math.min(...ys),y1=Math.max(...ys);
+    const poly=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]].map(([x,y])=>{const g=geo(x,y);return`${g[1].toFixed(7)},${g[0].toFixed(7)},0`;}).join(' ');
+    out=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>Cau Tran Hoang Na - ke hoach bay</name>\n`;
+    META.forEach(m=>{out+=`<Style id="${m.id}"><LineStyle><color>${kmlColor(tok(m.c))}</color><width>2</width></LineStyle><PolyStyle><color>33${kmlColor(tok(m.c)).slice(2)}</color></PolyStyle></Style>\n`;});
+    out+=`<Placemark><name>M1 vung chup (nhap vao DJI Pilot 2 Mapping)</name><styleUrl>#nadir</styleUrl><Polygon><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${poly}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>\n`;
+    META.forEach(m=>{const c=M[m.id].shots.map(s=>{const g=geo(s.x,s.y);return`${g[1].toFixed(7)},${g[0].toFixed(7)},${s.z.toFixed(1)}`;}).join(' ');
+      out+=`<Placemark><name>${m.code} ${m.name}</name><styleUrl>#${m.id}</styleUrl><LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>${c}</coordinates></LineString></Placemark>\n`;});
+    out+=`</Document>\n</kml>\n`;note='Độ cao trong KML tính so với mặt đất/mặt nước.';
+  }else if(f==='cams'){
+    out='mission,shot,latitude,longitude,alt_above_takeoff_m,heading_deg,gimbal_pitch_deg\n';
+    META.forEach(m=>M[m.id].shots.forEach((s,i)=>{const g=geo(s.x,s.y);out+=`${m.code},${i+1},${g[0].toFixed(7)},${g[1].toFixed(7)},${(s.z-toH).toFixed(1)},${compass(s.a).toFixed(1)},${s.p.toFixed(1)}\n`;}));
+    note='Dùng làm điểm tham chiếu khi lập tuyến trong UgCS hoặc để đối chiếu sau khi bay.';
+  }else{
+    const id=$('#expMis').value,m=M[id],k=Math.max(1,Math.ceil(m.shots.length/95)),wps=m.shots.filter((s,i)=>i%k===0||i===m.shots.length-1);
+    const dist=m.len/Math.max(1,m.shots.length-1);
+    let head='latitude,longitude,altitude(m),heading(deg),curvesize(m),rotationdir,gimbalmode,gimbalpitchangle';
+    for(let i=1;i<=15;i++)head+=`,actiontype${i},actionparam${i}`;
+    head+=',altitudemode,speed(m/s),poi_latitude,poi_longitude,poi_altitude(m),poi_altitudemode,photo_timeinterval,photo_distinterval';
+    out=head+'\n'+wps.map(s=>{const g=geo(s.x,s.y);return[g[0].toFixed(7),g[1].toFixed(7),(s.z-toH).toFixed(1),compass(s.a).toFixed(1),0,0,2,s.p.toFixed(1),...Array(15).fill('-1,0'),0,m.speed.toFixed(1),0,0,0,0,-1,dist.toFixed(1)].join(',');}).join('\n')+'\n';
+    note=`${wps.length} waypoint, chụp mỗi ${fmt(dist,1)} m. Kiểm tra app điều khiển có hỗ trợ thiết bị của anh trước khi dùng file này.`;
+  }
+  $('#out').value=out;$('#expNote').textContent=note;
+}
+$('#copy').onclick=()=>{const ta=$('#out'),ok=()=>{$('#copyStatus').textContent='Đã sao chép';setTimeout(()=>$('#copyStatus').textContent='',2500);};
+  try{navigator.clipboard.writeText(ta.value).then(ok,()=>{ta.focus();ta.select();$('#copyStatus').textContent='Đã chọn sẵn, nhấn Ctrl+C';});}catch(e){ta.focus();ta.select();$('#copyStatus').textContent='Đã chọn sẵn, nhấn Ctrl+C';}};
+
+/* ---------- wiring ---------- */
+let tmr,lastDims='';
+function recompute(){
+  computeAll();const dims=JSON.stringify([B.half,B.S,B.W,B.H,B.deck]);
+  if(dims!==lastDims){buildBridge();lastDims=dims;}
+  buildMissions();renderTable();renderCards();drawSection();renderExport();
+}
+$('#params').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(recompute,150);});
+['lat0','lon0','brg','toH','fmt','expMis'].forEach(id=>document.getElementById(id).addEventListener('input',renderExport));
+$('#expMis').addEventListener('change',renderExport);$('#fmt').addEventListener('change',renderExport);
+$('#simSel').onchange=e=>select(e.target.value);
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'Tạm dừng':'Phát mô phỏng';};
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+function onTheme(){applyColors();drawSection();}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',onTheme);
+new MutationObserver(onTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+if(window.THREE&&THREE.OrbitControls)initThree();else $('#vp').insertAdjacentHTML('beforeend','<div class="nogl">Không tải được thư viện 3D. Bảng thông số, mặt cắt và dữ liệu xuất vẫn dùng được.</div>');
+renderChips();computeAll();applyColors();lastDims=JSON.stringify([B.half,B.S,B.W,B.H,B.deck]);buildBridge();buildMissions();renderTable();renderCards();drawSection();renderExport();
+if(gl)setView('3d');
+$('#play').textContent=playing?'Tạm dừng':'Phát mô phỏng';
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
